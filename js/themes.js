@@ -66,6 +66,14 @@ export const COLORWAYS = {
     mod: ['#1F2029', '#101117', '#00F0FF'],
     accent: ['#FF003C', '#B3002A', '#FFFFFF'],
   },
+  olivia: {
+    name: 'GMK Olivia',
+    case: ['#1c1c1c', "#1c1c1c", "#1c1c1c"], plate: '#131111',
+    alpha: ['#f2ebe6', '#ddcbbe', '#2b2b2b'],
+    fn: ['#f2ebe6', '#ddcbbe', '#2b2b2b'],
+    mod: ['#2b2b2b', '#100f0f', '#e8c4b8'],
+    accent: ['#e8c4b8', '#c69584', '#2b2b2b']
+  },
 };
 
 export function applyColorway(el, id) {
