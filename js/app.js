@@ -1,7 +1,7 @@
 import { buildKeyboard, KEYS, LAYOUTS, IS_MAC, keyFor, codeForChar } from './keyboard.js';
 import { COLORWAYS, applyColorway, PROFILES_CAP, SITE_THEMES } from './themes.js';
 import { SwitchSynth, PROFILES, CASES } from './audio.js';
-import { BLENDER_SHORTCUTS, shortcutMatches } from './shortcut-packs.mjs';
+import { BLENDER_SHORTCUTS, shortcutMatches, virtualModifierKind, toggleVirtualModifier, virtualKeyEvent } from './shortcut-packs.mjs';
 
 const $ = (id) => document.getElementById(id);
 const synth = new SwitchSynth();
@@ -69,7 +69,7 @@ function toast(msg) {
 /* ---------- Key state ---------- */
 const held = new Set();
 const tested = new Set();
-let virtualShift = false;
+let virtualModifiers = { shift: false, ctrl: false, meta: false };
 const MODS = new Set(['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight']);
 
 function setPressed(code, on) {
@@ -169,16 +169,18 @@ plate.addEventListener('pointerdown', (e) => {
   const code = keyEl.dataset.code;
   keyEl.setPointerCapture?.(e.pointerId);
 
-  if (code === 'ShiftLeft' || code === 'ShiftRight') {
-    virtualShift = !virtualShift;
-    document.querySelectorAll('.key[data-code^="Shift"]').forEach((k) => k.classList.toggle('latched', virtualShift));
-    press({ code, key: 'Shift', virtual: true });
+  if (virtualModifierKind(code)) {
+    virtualModifiers = toggleVirtualModifier(virtualModifiers, code);
+    document.querySelectorAll('.key').forEach((k) => {
+      const kind = virtualModifierKind(k.dataset.code);
+      if (kind) k.classList.toggle('latched', virtualModifiers[kind]);
+    });
+    press(virtualKeyEvent(code, keyFor(code, virtualModifiers.shift), virtualModifiers));
     return;
   }
-  const shifted = virtualShift;
-  press({ code, key: keyFor(code, shifted), shift: shifted, virtual: true });
-  if (virtualShift && !MODS.has(code)) {
-    virtualShift = false;
+  press(virtualKeyEvent(code, keyFor(code, virtualModifiers.shift), virtualModifiers));
+  if (!MODS.has(code)) {
+    virtualModifiers = { shift: false, ctrl: false, meta: false };
     document.querySelectorAll('.key.latched').forEach((k) => k.classList.remove('latched'));
   }
 });
@@ -418,10 +420,10 @@ const comboEl = $('combo');
 function renderCombo(last, name) {
   const parts = [];
   const has = (a, b) => held.has(a) || held.has(b);
-  if (has('ControlLeft', 'ControlRight')) parts.push('Ctrl');
-  if (has('MetaLeft', 'MetaRight') || held.has('ContextMenu')) parts.push(IS_MAC ? '⌘' : 'Win');
+  if (has('ControlLeft', 'ControlRight') || virtualModifiers.ctrl) parts.push('Ctrl');
+  if (has('MetaLeft', 'MetaRight') || held.has('ContextMenu') || virtualModifiers.meta) parts.push(IS_MAC ? '⌘' : 'Win');
   if (has('AltLeft', 'AltRight')) parts.push(IS_MAC ? '⌥' : 'Alt');
-  if (has('ShiftLeft', 'ShiftRight')) parts.push('Shift');
+  if (has('ShiftLeft', 'ShiftRight') || virtualModifiers.shift) parts.push('Shift');
   if (last) parts.push(last);
   comboEl.replaceChildren();
   if (!parts.length) {
@@ -638,7 +640,7 @@ segButtons($('sizeSeg'), LAYOUTS, look.layout, (id) => {
   if (id === look.layout) return;
   if (game) game.stop(false);
   releaseAll();
-  virtualShift = false;
+  virtualModifiers = { shift: false, ctrl: false, meta: false };
   tested.clear();
   $('testedCount').textContent = 0;
   look.layout = id;
