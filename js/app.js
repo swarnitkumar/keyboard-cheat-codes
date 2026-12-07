@@ -1,6 +1,7 @@
 import { buildKeyboard, KEYS, LAYOUTS, IS_MAC, keyFor, codeForChar } from './keyboard.js';
 import { COLORWAYS, applyColorway, PROFILES_CAP, SITE_THEMES } from './themes.js';
 import { SwitchSynth, PROFILES, CASES } from './audio.js';
+import { BLENDER_SHORTCUTS, shortcutMatches } from './shortcut-packs.mjs';
 
 const $ = (id) => document.getElementById(id);
 const synth = new SwitchSynth();
@@ -361,7 +362,14 @@ const SHORTCUTS = [
   { id: 'linestart', name: 'Start of line', code: IS_MAC ? 'ArrowLeft' : 'Home', mod: IS_MAC },
   { id: 'emoji', name: IS_MAC ? 'Emoji picker' : 'Emoji picker', code: IS_MAC ? 'Space' : 'Period', mod: !IS_MAC, ctrlMac: IS_MAC, meta: !IS_MAC },
 ];
-const done = new Set(store.get('shortcutsDone', []));
+const SHORTCUT_PACKS = { general: SHORTCUTS, blender: BLENDER_SHORTCUTS };
+let selectedPack = store.get('shortcutPack', 'general');
+if (!Object.hasOwn(SHORTCUT_PACKS, selectedPack)) selectedPack = 'general';
+const packSelect = $('shortcutPack');
+packSelect.value = selectedPack;
+const doneKey = () => selectedPack === 'general' ? 'shortcutsDone' : `shortcutsDone:${selectedPack}`;
+const activeShortcuts = () => SHORTCUT_PACKS[selectedPack];
+let done = new Set(store.get(doneKey(), []));
 
 function shortcutKeys(s) {
   const parts = [];
@@ -377,7 +385,9 @@ function shortcutKeys(s) {
 }
 
 const listEl = $('shortcutList');
-SHORTCUTS.forEach((s) => {
+function renderShortcutList() {
+  listEl.replaceChildren();
+  activeShortcuts().forEach((s) => {
   const li = document.createElement('li');
   li.dataset.id = s.id;
   if (done.has(s.id)) li.classList.add('done');
@@ -388,19 +398,20 @@ SHORTCUTS.forEach((s) => {
   keys.className = 'keys';
   shortcutKeys(s).forEach((p) => { const k = document.createElement('kbd'); k.textContent = p; keys.appendChild(k); });
   li.append(label, keys);
-  listEl.appendChild(li);
-});
-
-function matchShortcut(ev, code) {
-  const ctrl = !!ev.ctrl, meta = !!ev.meta, alt = !!ev.alt, shift = !!ev.shift;
-  return SHORTCUTS.find((s) => {
-    if (s.code !== code) return false;
-    let wantCtrl, wantMeta;
-    if (s.ctrlMac) { wantCtrl = true; wantMeta = true; }
-    else if (s.meta) { wantCtrl = false; wantMeta = true; }
-    else { wantCtrl = s.mod && !IS_MAC; wantMeta = s.mod && IS_MAC; }
-    return ctrl === wantCtrl && meta === wantMeta && alt === !!s.alt && shift === !!s.shift;
+    listEl.appendChild(li);
   });
+}
+renderShortcutList();
+packSelect.addEventListener('change', () => {
+  selectedPack = packSelect.value;
+  store.set('shortcutPack', selectedPack);
+  done = new Set(store.get(doneKey(), []));
+  renderShortcutList();
+  renderCombo();
+  $('combo').focus();
+});
+function matchShortcut(ev, code) {
+  return activeShortcuts().find((s) => shortcutMatches(s, ev, code, IS_MAC));
 }
 
 const comboEl = $('combo');
@@ -446,11 +457,11 @@ function shortcutPress(ev, code) {
   if (hit) {
     ev.original?.preventDefault();
     done.add(hit.id);
-    store.set('shortcutsDone', [...done]);
+    store.set(doneKey(), [...done]);
     const li = listEl.querySelector(`[data-id="${hit.id}"]`);
     li.classList.add('done', 'flash');
     setTimeout(() => li.classList.remove('flash'), 600);
-    if (done.size === SHORTCUTS.length) toast('All shortcuts found.');
+    if (done.size === activeShortcuts().length) toast('All shortcuts found.');
   }
 }
 
