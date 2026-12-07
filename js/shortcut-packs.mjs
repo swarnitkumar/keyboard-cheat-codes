@@ -21,3 +21,20 @@ export function shortcutMatches(shortcut, event, code, isMac) {
   return !!event.ctrl === wantCtrl && !!event.meta === wantMeta &&
     !!event.alt === !!shortcut.alt && !!event.shift === !!shortcut.shift;
 }
+
+// On-screen modifier keys latch until the next ordinary key is clicked.
+export function virtualModifierKind(code) {
+  if (/^Shift(Left|Right)$/.test(code)) return 'shift';
+  if (/^Control(Left|Right)$/.test(code)) return 'ctrl';
+  if (/^Meta(Left|Right)$/.test(code)) return 'meta';
+  return null;
+}
+
+export function toggleVirtualModifier(modifiers, code) {
+  const kind = virtualModifierKind(code);
+  return kind ? { ...modifiers, [kind]: !modifiers[kind] } : modifiers;
+}
+
+export function virtualKeyEvent(code, key, modifiers) {
+  return { code, key, virtual: true, shift: !!modifiers.shift, ctrl: !!modifiers.ctrl, meta: !!modifiers.meta };
+}
