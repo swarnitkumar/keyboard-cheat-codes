@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BLENDER_SHORTCUTS, shortcutMatches } from '../js/shortcut-packs.mjs';
+import { BLENDER_SHORTCUTS, shortcutMatches, virtualKeyEvent, toggleVirtualModifier, virtualModifierKind } from '../js/shortcut-packs.mjs';
 
 test('Blender pack has nine distinct, useful shortcuts', () => {
   assert.equal(BLENDER_SHORTCUTS.length, 9);
@@ -35,4 +35,35 @@ test('ordinary shortcuts keep legacy control + meta and modifier semantics', () 
   assert.ok(shortcutMatches({ code: 'KeyC', mod: true }, { ctrl: true }, 'KeyC', false));
   assert.ok(shortcutMatches({ code: 'KeyC', mod: true }, { meta: true }, 'KeyC', true));
   assert.ok(shortcutMatches({ code: 'Space', ctrlMac: true }, { ctrl: true, meta: true }, 'Space', true));
+});
+
+test('on-screen Ctrl then S produces a virtual Ctrl+S event', () => {
+  const save = BLENDER_SHORTCUTS.find((s) => s.id === 'blender-save');
+  let modifiers = { shift: false, ctrl: false, meta: false };
+  modifiers = toggleVirtualModifier(modifiers, 'ControlLeft');
+  const s = virtualKeyEvent('KeyS', 's', modifiers);
+  assert.ok(shortcutMatches(save, s, s.code, false));
+  assert.equal(shortcutMatches(save, s, s.code, true), false);
+  modifiers = toggleVirtualModifier(modifiers, 'ControlRight');
+  assert.equal(modifiers.ctrl, false);
+});
+
+test('on-screen Command then S produces a virtual Meta+S event on macOS', () => {
+  const save = BLENDER_SHORTCUTS.find((s) => s.id === 'blender-save');
+  let modifiers = { shift: false, ctrl: false, meta: false };
+  modifiers = toggleVirtualModifier(modifiers, 'MetaLeft');
+  const s = virtualKeyEvent('KeyS', 's', modifiers);
+  assert.ok(shortcutMatches(save, s, s.code, true));
+  assert.equal(shortcutMatches(save, s, s.code, false), false);
+});
+
+test('on-screen modifiers toggle without affecting plain key matches', () => {
+  let modifiers = { shift: false, ctrl: false, meta: false };
+  modifiers = toggleVirtualModifier(modifiers, 'ShiftLeft');
+  const add = BLENDER_SHORTCUTS.find((s) => s.id === 'blender-add');
+  const a = virtualKeyEvent('KeyA', 'A', modifiers);
+  assert.ok(shortcutMatches(add, a, a.code, false));
+  modifiers = toggleVirtualModifier(modifiers, 'ShiftRight');
+  assert.deepEqual(modifiers, { shift: false, ctrl: false, meta: false });
+  assert.equal(virtualModifierKind('KeyA'), null);
 });
